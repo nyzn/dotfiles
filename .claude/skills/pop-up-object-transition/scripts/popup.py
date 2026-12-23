@@ -66,11 +66,13 @@ def ausschneiden(e, voll, leer, vorn, feather):
     if "png" in e:
         p = cv2.imread(e["png"], cv2.IMREAD_UNCHANGED)
         if p is None or p.ndim < 3 or p.shape[2] != 4: sys.exit(f"{e['png']}: braucht einen Alphakanal")
+        if p.dtype == np.uint16: p = (p // 257).astype(np.uint8)
         if p.shape[:2] != (H, W):
             g = np.zeros((H, W, 4), np.uint8)
             if x < 0 or y < 0 or x + w > W or y + h > H: sys.exit(f"{e['name']}: box ragt aus dem Bild")
             g[y:y+h, x:x+w] = cv2.resize(p, (w, h), interpolation=cv2.INTER_AREA); p = g
-        rgb, m = p[..., :3].copy(), (p[..., 3] > 127).astype(np.uint8) * 255
+        rgb, m = p[..., :3].copy(), (p[..., 3] > 0).astype(np.uint8) * 255
+        if not m.any(): sys.exit(f"{e['png']}: ist komplett transparent")
     else:
         rgb = voll.copy()
         erlaubt = flaeche(e["polygon"], W, H) if "polygon" in e else cv2.rectangle(np.zeros((H, W), np.uint8), (x, y), (x+w-1, y+h-1), 255, -1)
@@ -101,6 +103,7 @@ def ausschneiden(e, voll, leer, vorn, feather):
         for k in range(1, n):
             if st[k, 4] < .03 * gr: m[lab == k] = 255
         m = cv2.threshold(cv2.GaussianBlur(m, (0, 0), 1.5), 127, 255, cv2.THRESH_BINARY)[1]
+    vor = m.copy()
     # Unterkante, die hinter dem Vordergrund steckt, nach unten verlaengern: sonst klafft beim Ueberschiessen eine Luecke
     if vorn is not None:
         L, unter = int(.045 * H), cv2.dilate(vorn, np.ones((13, 1), np.uint8)) > 0
@@ -118,6 +121,10 @@ def ausschneiden(e, voll, leer, vorn, feather):
                 q = max(0, u - 5); drin = (c >= grenze[0][u:u+L]) & (c <= grenze[1][u:u+L])
                 e_ = u + (len(drin) if drin.all() else int(np.argmin(drin)))
                 rgb[q:u+L, c] = rgb[q, c]; m[q:e_, c] = 255
+    if "png" in e:  # fertige Freistellung: weiche und halbtransparente Kanten (Haare, Glas) unveraendert uebernehmen
+        al = np.where((m > 0) & (vor == 0), 255, p[..., 3]).astype(np.uint8)
+        bx, by, bw, bh = cv2.boundingRect(m); s = np.s_[by:by+bh, bx:bx+bw]
+        return dict(rgb=rgb[s], a=al[s], x=bx, y=by, w=bw, h=bh)
     # Saum entfernen: Randfarbe von innen uebernehmen, Kante ca. 1 px einziehen und weichzeichnen
     k3 = np.ones((3, 3), np.uint8)
     innen, aussen = cv2.erode(m, k3, iterations=3), cv2.dilate(m, k3, iterations=4)
@@ -181,7 +188,9 @@ def laden(cfg):
     if c["szene"] and "freeze" not in c: sys.exit("freeze fehlt: Zeitpunkt in der Szene, an dem alle Elemente fertig stehen")
     i = info(c["szene"] or c["basis"])
     W, H = c.get("format") or (i["w"], i["h"]); c["W"], c["H"] = W // 2 * 2, H // 2 * 2
-    c["fps"] = c.get("fps") or round(info(c["basis"])["fps"], 3)
+    c["fps"] = c.get("fps") or info(c["basis"])["fps"]
+    std = min((23.976, 24, 25, 29.97, 30, 50, 59.94, 60), key=lambda x: abs(x - c["fps"]))  # iPhone liefert z. B. 29.98
+    c["fps"] = std if abs(std - c["fps"]) < .1 else round(c["fps"], 3)
     W, H, F = c["W"], c["H"], c["fps"]
     k = F / 30; ab = c.get("abstand", 5) * k; n = len(c["elemente"]); land = 15 * k
     if "beats" in c:       starts = [round(b * F - land) for b in c["beats"]]
