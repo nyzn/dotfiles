@@ -14,7 +14,7 @@
 | Templates in React, many versions of one video | `remotion-best-practices` (first choice), `remotion-video` for recipes | "Bau die Horoskop-Vorlage in Remotion, zwölf Versionen." |
 | Scenes in HTML, rebuild a reference video | `hyperframes`, `reverse-any-video` | "Bau diese Szene mit HyperFrames nach." |
 | 3D scenes | `threejs-*`; inside Remotion through `@remotion/three` | "Dreh mein Logo in 3D, 5 Sekunden, 9:16." |
-| Own effects | `text-mask-intro`, `pop-up-object-transition` (account skill), Person Flash (`cutout.py`) | "Mach das MAROKKO-Intro mit HAMBURG." |
+| Own effects | `text-mask-intro`, `pop-up-object-transition`, Person Flash (`cutout.py`) | "Mach das MAROKKO-Intro mit HAMBURG." |
 
 ## Rules
 

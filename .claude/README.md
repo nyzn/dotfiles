@@ -15,6 +15,7 @@ Repo-specific config belongs in that repo's own `.claude/`.
 │   ├── reflect/
 │   ├── video-editor/         # SKILL.md, brand.md, toolbox.md, captions.py, cutout.py, setup.sh, third-party.sh
 │   ├── text-mask-intro/      # SKILL.md, textmask_intro.py
+│   ├── pop-up-object-transition/   # SKILL.md, scripts/popup.py
 │   └── broll-organizer/
 ├── agents/             # personal sub-agents
 │   ├── code-reviewer.md  security-auditor.md     # review layer
@@ -60,6 +61,10 @@ in an interactive terminal.
 `video-editor` (cut, caption, reframe, montage → Reels/TikTok/Shorts/YouTube)
 and `broll-organizer` (sorts `~/Movies/B-roll kit/`) moved here from
 `nyzn/mono` — they don't touch any repo, so they belong in every repo.
+
+`pop-up-object-transition` makes objects pop into a scene one after another
+(CapCut steps, or rendered with `scripts/popup.py`). Needs ffmpeg plus
+`opencv-python-headless` and `numpy`.
 
 - **One-time per machine:** `~/.claude/skills/video-editor/setup.sh` — installs
   ffmpeg (ffmpeg-full on macOS for libass), whisper.cpp + model, the B-roll
