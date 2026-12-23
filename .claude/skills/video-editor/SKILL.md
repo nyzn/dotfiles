@@ -7,10 +7,10 @@ description: Personal video editor. Use whenever the user wants to edit, cut, tr
 
 The user is the director. You are the editor. Works on macOS (Claude Code locally) and Linux (cloud sessions, claude.ai) — resolve tools first, never assume a path.
 
-Companion files sit next to this one: [brand.md](brand.md), [captions.py](captions.py), [cutout.py](cutout.py), [setup.sh](setup.sh). If they are missing (e.g. this skill was synced to claude.ai as a single file), fetch them after step 0:
+Companion files sit next to this one: [brand.md](brand.md), [toolbox.md](toolbox.md), [captions.py](captions.py), [cutout.py](cutout.py), [setup.sh](setup.sh). If they are missing (e.g. this skill was synced to claude.ai as a single file), fetch them after step 0:
 ```bash
 SK=https://raw.githubusercontent.com/nyzn/dotfiles/main/.claude/skills/video-editor
-mkdir -p "$W/_skill" && for f in brand.md captions.py cutout.py; do curl -fsSL "$SK/$f" -o "$W/_skill/$f"; done
+mkdir -p "$W/_skill" && for f in brand.md toolbox.md captions.py cutout.py third-party.sh yt-dlp.lock; do curl -fsSL "$SK/$f" -o "$W/_skill/$f"; done
 ```
 
 ## 0. Resolve the environment (once per session)
@@ -119,4 +119,5 @@ Style values live in `brand.md`. ASS colors are `&HBBGGRR&` (reversed).
 ## 11. Before delivering
 Build a contact sheet of the final file and Read it (check order, crop, text, no black frames). Then give the exact path and remind: "Watch it once before you post — you're the director."
 
-For designed motion graphics / overlay cards, hand off to the HeyGen Hyperframes skills (`embedded-captions`, `talking-head-recut`, `motion-graphics`, ...) if installed (`setup.sh` installs them).
+## 12. Other tools
+Motion graphics, overlay cards, 3D, React templates, downloads by link, delivery checks: [toolbox.md](toolbox.md) says which installed skill does which job, and which of their steps are off limits. Read it before handing anything off. A tool that is missing: `bash <folder of the companion files>/third-party.sh install <name>`.
