@@ -36,10 +36,8 @@ if [ "${WITH_CUTOUT:-0}" = 1 ]; then
     || echo "rembg install failed — cutout transition unavailable on this machine; use a flash instead."
 fi
 
-# HeyGen Hyperframes motion-graphics skills -> ~/.claude/skills (user-level, untracked: see ~/.claude/.gitignore).
-if command -v npx >/dev/null && [ ! -e ~/.claude/skills/hyperframes ]; then
-  npx -y skills add heygen-com/hyperframes -a claude-code -g -s '*' -y || echo "Hyperframes install failed — video-editor works without it."
-fi
+# Third-party skills and yt-dlp, pinned to reviewed versions (see toolbox.md). Untracked: ~/.claude/.gitignore.
+"$(dirname "$0")/third-party.sh" install || echo "Third-party tools incomplete - video-editor works without them (third-party.sh status)."
 
 mkdir -p "${VIDEO_WORK:-$HOME/VideoWork}"
 echo "Done. ffmpeg: $(command -v /opt/homebrew/opt/ffmpeg-full/bin/ffmpeg || command -v ffmpeg)  work dir: ${VIDEO_WORK:-$HOME/VideoWork}"

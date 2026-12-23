@@ -14,11 +14,16 @@
 !/hooks/**
 !/skills/**
 
-# Third-party skills installed by skills/video-editor/setup.sh (`npx skills add
-# heygen-com/hyperframes -g`). Restored on each machine, never committed —
+# Third-party skills installed by skills/video-editor/third-party.sh, plus names
+# older HyperFrames releases used. Restored on each machine, never committed —
 # these lines must stay below `!/skills/**` to win.
+/skills/animated-infographic/
+/skills/animation-principles/
+/skills/chart-animation/
 /skills/embedded-captions/
+/skills/explainer-video/
 /skills/faceless-explainer/
+/skills/ffmpeg-skill/
 /skills/figma/
 /skills/general-video/
 /skills/hyperframes/
@@ -30,11 +35,21 @@
 /skills/hyperframes-keyframes/
 /skills/hyperframes-registry/
 /skills/hyperframes-studio/
+/skills/javascript-animation/
+/skills/lower-thirds/
 /skills/media-use/
+/skills/motion-art-direction/
 /skills/motion-graphics/
 /skills/music-to-video/
 /skills/pr-to-video/
 /skills/product-launch-video/
+/skills/remotion-best-practices/
 /skills/remotion-to-hyperframes/
+/skills/remotion-video/
+/skills/repo-launch-video/
+/skills/reverse-any-video/
 /skills/slideshow/
+/skills/style-sampling/
+/skills/talking-head-b-roll/
 /skills/talking-head-recut/
+/skills/threejs-*/

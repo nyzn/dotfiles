@@ -1,5 +1,8 @@
 {
   "model": "opus",
+  "env": {
+    "HYPERFRAMES_NO_TELEMETRY": "1"
+  },
   "hooks": {
     "SessionStart": [
       {
