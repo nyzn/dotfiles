@@ -77,7 +77,7 @@ and `broll-organizer` (sorts `~/Movies/B-roll kit/`) moved here from
   `toolbox.md`, `captions.py`, `cutout.py` and `third-party.sh` from this repo's raw URL when they're missing — so edit them
   here, never in a copy.
 - **Third-party skills are pinned and untracked.** `third-party.sh` installs
-  ffmpeg-skill, Motion Skills, Remotion, Three.js, HyperFrames and yt-dlp at the
+  ffmpeg-skill, Motion Skills, Remotion, Three.js and yt-dlp at the
   reviewed commit; `toolbox.md` says who does which job, what the review found
   and how to remove them. `.gitignore` lists each folder explicitly *below*
   `!/skills/**`. If an update adds a skill, add its line there before committing

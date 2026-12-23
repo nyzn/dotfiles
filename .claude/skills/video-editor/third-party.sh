@@ -13,7 +13,7 @@ YT=$HOME/.local/share/video-tools/yt-dlp
 YT_VERSION=2026.12.12
 LINK=$HOME/.local/bin/yt-dlp
 MARK=.third-party-pin          # file inside each installed folder: "<name> <commit>"
-ALL="ffmpeg-skill motion remotion threejs hyperframes yt-dlp"
+ALL="ffmpeg-skill motion remotion threejs yt-dlp"
 
 # name | repo | commit | version | skill folders inside the repo
 repos() { cat <<'R'
@@ -21,7 +21,6 @@ ffmpeg-skill|kajisho5/ffmpeg-skill|6e452fe4f3f1d15787a02c061e4a7736bf1fa2b6|v4.4
 motion|iart-ai/motion-skills|eaa73411fc299ef205c89ada88f0d74f018378d1|2026-12-08|skills/animated-infographic skills/animation-principles skills/chart-animation skills/explainer-video skills/javascript-animation skills/lower-thirds skills/motion-art-direction skills/remotion-video skills/repo-launch-video skills/talking-head-b-roll
 remotion|remotion-dev/skills|2d814248b8204fd4ee081ec67a8d334f020a3b88|4.0.551|skills/remotion-best-practices
 threejs|CloudAI-X/threejs-skills|2c55717e729b93b482b9e194752752a2a3f24533|2026-12-23|skills/threejs-animation skills/threejs-fundamentals skills/threejs-geometry skills/threejs-lighting skills/threejs-loaders skills/threejs-materials skills/threejs-postprocessing skills/threejs-react-three-fiber skills/threejs-shaders skills/threejs-textures
-hyperframes|heygen-com/hyperframes|34e84b849afd5c8680e3d087cbe6144eec1f794f|v0.10.65|skills/hyperframes skills/hyperframes-cli skills/hyperframes-registry skills/media-use skills/remotion-to-hyperframes skills/reverse-any-video skills/slideshow skills/style-sampling
 R
 }
 

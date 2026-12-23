@@ -14,8 +14,8 @@
 !/hooks/**
 !/skills/**
 
-# Third-party skills installed by skills/video-editor/third-party.sh, plus names
-# older HyperFrames releases used. Restored on each machine, never committed —
+# Third-party skills installed by skills/video-editor/third-party.sh, plus the
+# HyperFrames skills setup.sh used to install. Restored on each machine, never committed —
 # these lines must stay below `!/skills/**` to win.
 /skills/.*.new/
 /skills/animated-infographic/
@@ -48,9 +48,7 @@
 /skills/remotion-to-hyperframes/
 /skills/remotion-video/
 /skills/repo-launch-video/
-/skills/reverse-any-video/
 /skills/slideshow/
-/skills/style-sampling/
 /skills/talking-head-b-roll/
 /skills/talking-head-recut/
 /skills/threejs-*/
