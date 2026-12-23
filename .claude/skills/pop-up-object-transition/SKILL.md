@@ -60,7 +60,7 @@ Menünamen können je nach Version und Sprache leicht abweichen.
 
 ## Weg B: selbst rendern
 
-Braucht ffmpeg und Python mit `opencv-python-headless` und `numpy` (einmalig `python3 -m pip install opencv-python-headless numpy`, auf System-Pythons mit `--break-system-packages`). Auf dem Mac `ffmpeg-full` nehmen (`brew install ffmpeg-full`), nur das wandelt HDR-Clips vom iPhone; das Skript findet es selbst. Andere Pfade über die Variablen `FF` und `FP` setzen. Das getestete Skript liegt neben dieser Datei unter `scripts/popup.py`; unten steht nur `popup.py`, also den vollen Pfad einsetzen. `config.json` und Clips in einen eigenen Arbeitsordner legen, Pfade in der Config gelten relativ zu ihr.
+Braucht ffmpeg und Python mit `opencv-python-headless` und `numpy` (einmalig `python3 -m pip install opencv-python-headless numpy`, meldet pip `externally-managed-environment`, `--break-system-packages` anhängen). Auf dem Mac `ffmpeg-full` nehmen (`brew install ffmpeg-full`), nur das wandelt HDR-Clips vom iPhone; das Skript findet es selbst. Andere Pfade über die Variablen `FF` und `FP` setzen. Das getestete Skript liegt neben dieser Datei unter `scripts/popup.py`; unten steht nur `popup.py`, also den vollen Pfad einsetzen. `config.json` und Clips in einen eigenen Arbeitsordner legen, Pfade in der Config gelten relativ zu ihr.
 
 1. **Frames ansehen:** `python3 popup.py frame voll.mp4 0.5 voll.png 1080 1920`, ebenso vom Basisclip. Einen Zeitpunkt wählen, an dem alle Elemente fertig stehen und keine Hand mehr im Bild ist: das ist `freeze`.
 2. **Koordinaten ablesen** (Pixel im Ausgabeformat) und `config.json` schreiben.
@@ -81,13 +81,13 @@ Braucht ffmpeg und Python mit `opencv-python-headless` und `numpy` (einmalig `py
 }
 ```
 
-- `basis`: leere Szene. `szene`: vollständige Szene, die danach ab `freeze` weiterläuft. Ohne `szene` bleiben die Elemente bis zum Ende des Basisclips liegen.
+- `basis`: leere Szene, Clip oder Standbild (ein Standbild bleibt nach dem Effekt noch `nachlauf` Sekunden stehen, Standard 2). `szene`: Clip der vollständigen Szene, der danach ab `freeze` weiterläuft. Ohne `szene` bleiben die Elemente bis zum Ende des Basisclips liegen.
 - Timing, eins davon: `start` (Sekunde des ersten Pop-Starts), `beat` (Sekunde, auf der das erste Element **landet**) oder `beats` (eine Landezeit pro Element). `abstand` in Frames bei 30 fps.
 - `elemente`: Reihenfolge = Reihenfolge der Pops. `ebene` = hinten (klein) nach vorne (groß). `box` [x, y, Breite, Höhe] reicht für freistehende Objekte; bei Überlappung ein `polygon` knapp außerhalb des Umrisses, das dünne Teile wie Stiele einschließt.
-- Verdeckt ein vorderes Objekt ein hinteres, hat dessen Ausschnitt sonst ein Loch: per `quelle`/`zeit` einen Moment nehmen, in dem es ganz sichtbar ist. Es muss dort schon an der Endposition stehen.
-- `png`: fertig freigestelltes Bild mit Alpha, entweder in voller Bildgröße oder passend zur `box`. Der beste Weg, wenn die automatische Maske bei Haaren, Glas oder unruhigem Hintergrund nicht sauber wird.
+- Verdeckt ein vorderes Objekt ein hinteres, hat dessen Ausschnitt sonst ein Loch: per `quelle` (Clip oder Standbild) und `zeit` einen Moment nehmen, in dem es ganz sichtbar ist. Es muss dort schon an der Endposition stehen.
+- `png`: fertig freigestelltes Bild mit Alpha, entweder in voller Bildgröße oder mit `box` für Lage und Größe. Der beste Weg, wenn die automatische Maske bei Haaren, Glas oder unruhigem Hintergrund nicht sauber wird.
 - `vordergrund`: Vieleck der Fläche, hinter der die Elemente hochkommen (Korbkante, Tischkante). Ausschnitte werden dahinter automatisch verlängert; dieser Teil sieht im Kontrollbild seltsam aus, bleibt im Video aber verdeckt.
-- Optional: `fps`, `sound` (true/false), `whoosh` (false), `pop_db` (-14), `musik` (Datei) mit `musik_db`, `feather` (1.5), `angleichen` (4 Frames, blendet Schatten und Kanten unsichtbar in die echte Szene), `schwelle` (20; kleiner bei Objekten, die dem Hintergrund ähneln), `unten` (0.12).
+- Optional: `fps`, `sound` (true/false), `whoosh` (false), `pop_db` (-14), `musik` (Datei) mit `musik_db`, `feather` (1.5), `angleichen` (4 Frames, blendet Schatten und Kanten unsichtbar in die echte Szene), `schwelle` (20, auch pro Element; kleiner bei Objekten, die dem Hintergrund ähneln), `unten` (0.12).
 
 Der Übergang ist nur unsichtbar, wenn Basis und Szene mit fester Kamera und gleichem Licht gedreht sind. Meldet das Skript „ACHTUNG“, dem Nutzer das sagen. Abhilfe: den Basisclip vorher auf die Szene stabilisieren bzw. farblich anpassen. Für künftige Drehs Stativ, feste Belichtung und festen Fokus empfehlen.
 

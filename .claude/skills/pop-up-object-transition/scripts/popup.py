@@ -7,8 +7,10 @@ import json, os, subprocess as sp, sys
 import cv2, numpy as np
 
 SR = 48000
-KEG = "/opt/homebrew/opt/ffmpeg-full/bin/"  # macOS: ffmpeg-full liegt nicht im PATH, normales Homebrew-ffmpeg kann kein HDR (zscale)
-FF, FP = (os.environ.get(v) or (KEG + n if os.path.exists(KEG + n) else n) for v, n in (("FF", "ffmpeg"), ("FP", "ffprobe")))
+KEG = next((d for d in ("/opt/homebrew/opt/ffmpeg-full/bin/", "/usr/local/opt/ffmpeg-full/bin/") if os.path.isdir(d)), "")  # macOS: ffmpeg-full liegt nicht im PATH, normales Homebrew-ffmpeg kann kein HDR (zscale)
+FF, FP = (os.environ.get(v) or KEG + n for v, n in (("FF", "ffmpeg"), ("FP", "ffprobe")))
+
+def standbild(p): return p.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"))
 
 def info(p):
     j = json.loads(sp.check_output([FP, "-v", "error", "-show_streams", "-show_format", "-of", "json", p]))
@@ -30,14 +32,18 @@ def lesen(p, W, H, fps, ab=0.0, nur=None):
         i["mat"] = "bt709"
     mat = "" if i["rgb"] or i["mat"] not in ("unknown", "bt709") else (":in_color_matrix=bt709" if i["h"] >= 720 or i["mat"] == "bt709" else "")
     vf.append(f"fps={fps},scale={W}:{H}:force_original_aspect_ratio=increase:flags=bicubic{mat},crop={W}:{H}")
-    pr = sp.Popen([FF, "-v", "error", "-ss", f"{ab:.6f}", "-i", p, "-an", "-vf", ",".join(vf), *(["-frames:v", str(nur)] if nur else []),
-                   "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=sp.PIPE, stderr=None if nur else sp.DEVNULL)
-    n = W * H * 3
+    ein = ["-i", p] if standbild(p) else ["-ss", f"{ab:.6f}", "-i", p]
+    pr = sp.Popen([FF, "-v", "error", *ein, "-an", "-vf", ",".join(vf), *(["-frames:v", str(nur)] if nur else []),
+                   "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=sp.PIPE, stderr=sp.PIPE)
+    n, voll = W * H * 3, False
     try:
         while len(b := pr.stdout.read(n)) == n:
             yield np.frombuffer(b, np.uint8).reshape(H, W, 3)
+        voll = True
     finally:
-        pr.stdout.close(); pr.wait()
+        pr.stdout.close(); fehler = pr.stderr.read().decode(errors="replace").strip(); pr.wait()
+        # nach fruehem Abbruch meldet ffmpeg nur die geschlossene Pipe, das ist kein Fehler
+        if voll and (pr.returncode or fehler): print(f"ACHTUNG: {p} liess sich nicht sauber lesen, Ergebnis kann zu kurz sein:\n{fehler[:400]}")
 
 def bild(p, t, W, H, fps):
     f = next(lesen(p, W, H, fps, t, 1), None)
@@ -50,6 +56,7 @@ def ton(p, ab=0.0):
     return np.frombuffer(b, np.float32).reshape(-1, 2).copy()
 
 def info_ton(p):
+    if standbild(p): return False
     return bool(sp.check_output([FP, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", p]).strip())
 
 # ---------- Ausschneiden ----------
@@ -68,6 +75,7 @@ def ausschneiden(e, voll, leer, vorn, feather):
         if p is None or p.ndim < 3 or p.shape[2] != 4: sys.exit(f"{e['png']}: braucht einen Alphakanal")
         if p.dtype == np.uint16: p = (p // 257).astype(np.uint8)
         if p.shape[:2] != (H, W):
+            if "box" not in e: sys.exit(f"{e['png']}: ist nicht {W}x{H} gross, deshalb box [x, y, Breite, Hoehe] angeben")
             g = np.zeros((H, W, 4), np.uint8)
             if x < 0 or y < 0 or x + w > W or y + h > H: sys.exit(f"{e['name']}: box ragt aus dem Bild")
             g[y:y+h, x:x+w] = cv2.resize(p, (w, h), interpolation=cv2.INTER_AREA); p = g
@@ -81,7 +89,7 @@ def ausschneiden(e, voll, leer, vorn, feather):
         d = np.abs(a - b).max(2)
         r = (a + 8) / (b + 8)
         schatten = (r.max(2) < 1.03) & (r.min(2) > .35) & (r.max(2) - r.min(2) < .10)  # gleichmaessig dunkler = Schatten
-        neu = (d > e.get("schwelle", 20)) & (erlaubt > 0)
+        neu = (d > e["schwelle"]) & (erlaubt > 0)
         kern = cv2.erode((neu & ~schatten).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
         gc = np.full((H, W), cv2.GC_BGD, np.uint8)
         gc[(erlaubt > 0)] = cv2.GC_PR_BGD
@@ -109,14 +117,15 @@ def ausschneiden(e, voll, leer, vorn, feather):
         L, unter = int(.045 * H), cv2.dilate(vorn, np.ones((13, 1), np.uint8)) > 0
         sp_alle = np.flatnonzero(m.any(0))
         fuss = [(c, np.flatnonzero(m[:, c])[-1]) for c in sp_alle]
-        fuss = [(c, u) for c, u in fuss if unter[u, c] or unter[min(H-1, u+4), c]]
+        tief = cv2.erode(vorn, np.ones((25, 1), np.uint8)) > 0  # reicht das Bild schon weit dahinter, ist es vollstaendig
+        fuss = [(c, u) for c, u in fuss if (unter[u, c] or unter[min(H-1, u+4), c]) and not tief[u, c]]
         if len(fuss) > .3 * len(sp_alle):  # nur wenn das Element wirklich dahinter steckt, nicht bei blosser Beruehrung
             zeilen, grenze = np.arange(H), []
             for seite, (c0, u0) in ((0, fuss[0]), (-1, fuss[-1])):  # Umriss links/rechts als Parabel weiterfuehren
                 ys = np.array([y for y in range(max(0, u0 - 70), u0 - 5) if m[y].any()])
                 xs = np.array([np.flatnonzero(m[y])[seite] for y in ys])
-                p = np.polyfit(ys - u0, xs, 2) if len(ys) > 20 else (0, 0, c0)
-                grenze.append(np.polyval(p, np.clip(zeilen - u0, -70, L)))
+                kurve = np.polyfit(ys - u0, xs, 2) if len(ys) > 20 else (0, 0, c0)
+                grenze.append(np.polyval(kurve, np.clip(zeilen - u0, -70, L)))
             for c, u in fuss:
                 q = max(0, u - 5); drin = (c >= grenze[0][u:u+L]) & (c <= grenze[1][u:u+L])
                 e_ = u + (len(drin) if drin.all() else int(np.argmin(drin)))
@@ -186,16 +195,18 @@ def laden(cfg):
     c = json.load(open(cfg, encoding="utf-8")); os.chdir(os.path.dirname(os.path.abspath(cfg)))
     c["szene"] = c.get("szene")
     if c["szene"] and "freeze" not in c: sys.exit("freeze fehlt: Zeitpunkt in der Szene, an dem alle Elemente fertig stehen")
+    if c["szene"] and standbild(c["szene"]): sys.exit("szene ist ein Standbild und kann nicht weiterlaufen: szene weglassen und das Bild als quelle der Elemente angeben")
+    fest = standbild(c["basis"])
     i = info(c["szene"] or c["basis"])
     W, H = c.get("format") or (i["w"], i["h"]); c["W"], c["H"] = W // 2 * 2, H // 2 * 2
-    c["fps"] = c.get("fps") or info(c["basis"])["fps"]
+    c["fps"] = c.get("fps") or (info(c["szene"])["fps"] if c["szene"] else 30 if fest else info(c["basis"])["fps"])
     std = min((23.976, 24, 25, 29.97, 30, 50, 59.94, 60), key=lambda x: abs(x - c["fps"]))  # iPhone liefert z. B. 29.98
     c["fps"] = std if abs(std - c["fps"]) < .1 else round(c["fps"], 3)
     W, H, F = c["W"], c["H"], c["fps"]
     k = F / 30; ab = c.get("abstand", 5) * k; n = len(c["elemente"]); land = 15 * k
-    if "beats" in c:       starts = [round(b * F - land) for b in c["beats"]]
+    if "beats" in c:       starts = [round(b * F) - round(land) for b in c["beats"]]
     else:
-        s0 = c["beat"] * F - land if "beat" in c else c["start"] * F
+        s0 = round(c["beat"] * F) - round(land) if "beat" in c else c["start"] * F
         starts = [round(s0 + j * ab) for j in range(n)]
     if len(starts) != n: sys.exit("beats: genau ein Zeitpunkt pro Element")
     if min(starts) < 0: sys.exit("Erster Pop laege vor dem Clipanfang - start/beat spaeter setzen")
@@ -206,7 +217,7 @@ def laden(cfg):
     c["vorn"] = vorn
     c["obj"], ref = [None] * n, c["leer"].copy()
     for j in sorted(range(n), key=lambda j: c["elemente"][j].get("ebene", j)):  # von hinten nach vorne
-        e = c["elemente"][j]; e.setdefault("name", f"Element {j+1}")
+        e = c["elemente"][j]; e.setdefault("name", f"Element {j+1}"); e.setdefault("schwelle", c.get("schwelle", 20))
         if "quelle" in e or "zeit" in e: q = bild(e.get("quelle") or c["szene"], e.get("zeit", c.get("freeze", 0)), W, H, F)
         elif c["voll"] is not None: q = c["voll"]
         elif "png" in e: q = c["leer"]
@@ -256,7 +267,9 @@ def render(c):
     for f in lesen(c["basis"], W, H, F):
         if c["szene"] and n > E: break
         letzt = f; enc.stdin.write(szene(n, f).tobytes()); n += 1
-    if n <= E: print(f"Hinweis: Basisclip endet vor dem letzten Pop, letztes Bild wird {E + 1 - n} Frames gehalten")
+    if letzt is None: sys.exit(f"{c['basis']}: kein Bild lesbar")
+    if not c["szene"] and standbild(c["basis"]): E += round(c.get("nachlauf", 2) * F)  # Standbild: Ergebnis noch stehen lassen
+    if n <= E and not standbild(c["basis"]): print(f"Hinweis: Basisclip endet vor dem letzten Pop, letztes Bild wird {E + 1 - n} Frames gehalten")
     while n <= E: enc.stdin.write(szene(n, letzt).tobytes()); n += 1
     if c["szene"]:
         fertig, g = szene(E, letzt), c.get("angleichen", 4)  # gleicht Schatten/Kanten unauffaellig an die echte Szene an
@@ -285,10 +298,10 @@ def render(c):
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", aus], input=spur.astype(np.float32).tobytes(), check=True)
     os.remove(v)
     mitte = (c["starts"][len(c["starts"]) // 2] + round(6 * F / 30))
-    for name, i in (("1_vorher", min(c["starts"]) - 1), ("2_mitte", mitte), ("3_ende", min(n - 1, E + 6))):
+    for name, i in (("1_vorher", min(c["starts"]) - 1), ("2_mitte", mitte), ("3_ende", min(n - 1, c["ende"] + 6))):
         sp.run([FF, "-v", "error", "-y", "-ss", f"{max(0, i) / F:.6f}", "-i", aus, "-frames:v", "1", f"{stamm}_{name}.png"], check=True)
     for e, s, l in zip(c["elemente"], c["starts"], c["landung"]): print(f"{e['name']}: Start Frame {s}, Landung + Pop-Sound Frame {l} ({l / F:.3f}s)")
-    print(f"{aus}: {W}x{H}, {F} fps, {n} Frames; Effekt {(E - min(c['starts'])) / F:.2f}s")
+    print(f"{aus}: {W}x{H}, {F} fps, {n} Frames; Effekt {(c['ende'] - min(c['starts'])) / F:.2f}s")
 
 if __name__ == "__main__":
     if len(sys.argv) < 3: sys.exit(__doc__)

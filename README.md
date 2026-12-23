@@ -123,7 +123,8 @@ Requires `node` on `PATH` — the caveman hooks and statusline shell out to it.
 Video editing (`video-editor`, `broll-organizer` skills) needs one extra step
 per machine: `~/.claude/skills/video-editor/setup.sh`. The
 `pop-up-object-transition` skill also needs
-`python3 -m pip install opencv-python-headless numpy`.
+`python3 -m pip install opencv-python-headless numpy` (add
+`--break-system-packages` if pip reports `externally-managed-environment`).
 
 What is tracked, and what must never be:
 
