@@ -69,7 +69,7 @@ and `broll-organizer` (sorts `~/Movies/B-roll kit/`) moved here from
   DejaVu Sans) and work dir at runtime, so it also runs in cloud sessions.
 - **claude.ai / cloud sessions** don't see this folder. There the skill comes
   in as an account skill (same `SKILL.md`); it fetches `brand.md`,
-  `toolbox.md`, `captions.py` and `cutout.py` from this repo's raw URL when they're missing — so edit them
+  `toolbox.md`, `captions.py`, `cutout.py` and `third-party.sh` from this repo's raw URL when they're missing — so edit them
   here, never in a copy.
 - **Third-party skills are pinned and untracked.** `third-party.sh` installs
   ffmpeg-skill, Motion Skills, Remotion, Three.js, HyperFrames and yt-dlp at the

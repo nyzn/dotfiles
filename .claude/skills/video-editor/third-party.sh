@@ -11,6 +11,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SKILLS=${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}
 YT=$HOME/.local/share/video-tools/yt-dlp
 YT_VERSION=2026.12.12
+LINK=$HOME/.local/bin/yt-dlp
 MARK=.third-party-pin          # file inside each installed folder: "<name> <commit>"
 ALL="ffmpeg-skill motion remotion threejs hyperframes yt-dlp"
 
@@ -42,7 +43,7 @@ state() {  # state <name> <folder> -> missing | pinned | older | foreign
 }
 
 install_skills() {
-  local name=$1 p f todo=""; load "$name"
+  local name=$1 p f src todo=""; load "$name"
   for p in $PATHS; do
     f=$(folder "$p")
     case $(state "$name" "$f") in
@@ -63,18 +64,18 @@ install_skills() {
   git -C "$tmp" -c core.hooksPath=/dev/null checkout -q --detach "$SHA"
   [ "$(git -C "$tmp" rev-parse HEAD)" = "$SHA" ] || die "$REPO: got another commit than $SHA"
 
+  if [ "$PATHS" = . ]; then
+    command -v node >/dev/null || die "$name needs node"
+    node "$tmp/bin/install.js" --dir "$tmp/out" >/dev/null   # its own copier: leaves tests, demos and site out
+  fi
   mkdir -p "$SKILLS"
   for p in $todo; do
     f=$(folder "$p")
+    src=$tmp/$p; [ "$p" != . ] || src=$tmp/out/$f
+    [ -f "$src/SKILL.md" ] || die "$REPO: no SKILL.md in $p"
+    echo "$name $SHA" >"$src/$MARK"
     rm -rf "${SKILLS:?}/.$f.new"
-    if [ "$p" = . ]; then   # ffmpeg-skill ships its own copier: it leaves tests, demos and site out
-      node "$tmp/bin/install.js" --dir "$tmp/out" >/dev/null
-      cp -R "$tmp/out/$f" "$SKILLS/.$f.new"
-    else
-      cp -R "$tmp/$p" "$SKILLS/.$f.new"
-    fi
-    [ -f "$SKILLS/.$f.new/SKILL.md" ] || die "$REPO: no SKILL.md in $p"
-    echo "$name $SHA" >"$SKILLS/.$f.new/$MARK"
+    cp -R "$src" "$SKILLS/.$f.new"
     rm -rf "${SKILLS:?}/$f"
     mv "$SKILLS/.$f.new" "$SKILLS/$f"
     echo "installed $f ($VERSION)"
@@ -82,13 +83,29 @@ install_skills() {
   rm -rf "$tmp"; trap - EXIT
 }
 
+foreign_ytdlp() {  # path of a yt-dlp this script did not install, if there is one
+  local c
+  for c in "$LINK" "$(command -v yt-dlp || true)"; do
+    if [ -n "$c" ] && { [ -e "$c" ] || [ -L "$c" ]; } && [ "$(readlink "$c" || true)" != "$YT/bin/yt-dlp" ]; then
+      echo "$c"; return 0
+    fi
+  done
+}
+
+state_ytdlp() {
+  if [ -n "$(foreign_ytdlp)" ]; then echo foreign
+  elif [ ! -x "$YT/bin/yt-dlp" ]; then echo missing
+  elif [ "$("$YT/bin/yt-dlp" --version 2>/dev/null)" = "$YT_VERSION" ]; then echo pinned
+  else echo older; fi
+}
+
 install_ytdlp() {
-  local have py c
-  have=$(command -v yt-dlp || true)
-  if [ -n "$have" ] && [ "$(readlink "$have" || true)" != "$YT/bin/yt-dlp" ]; then
-    echo "skipped  yt-dlp: already there ($have) - left as it is"; return 0
+  local st py c
+  st=$(state_ytdlp)
+  if [ "$st" = foreign ]; then
+    echo "skipped  yt-dlp: already there ($(foreign_ytdlp)) - left as it is"; return 0
   fi
-  if [ -x "$YT/bin/yt-dlp" ] && [ "$("$YT/bin/yt-dlp" --version)" = "$YT_VERSION" ]; then
+  if [ "$st" = pinned ]; then
     echo "ok       yt-dlp ($YT_VERSION)"
   else
     for c in python3 python3.14 python3.13 python3.12 python3.11; do
@@ -100,14 +117,14 @@ install_ytdlp() {
     "$YT/bin/pip" install -q --disable-pip-version-check --require-hashes --only-binary :all: -r "$HERE/yt-dlp.lock"
     echo "installed yt-dlp ($YT_VERSION)"
   fi
-  mkdir -p ~/.local/bin && ln -sfn "$YT/bin/yt-dlp" ~/.local/bin/yt-dlp
+  mkdir -p "${LINK%/*}" && ln -sfn "$YT/bin/yt-dlp" "$LINK"
   command -v yt-dlp >/dev/null || echo "         call it as ~/.local/bin/yt-dlp (~/.local/bin is not on PATH)"
 }
 
 uninstall() {
   local name=$1 p f
   if [ "$name" = yt-dlp ]; then
-    [ "$(readlink ~/.local/bin/yt-dlp 2>/dev/null || true)" != "$YT/bin/yt-dlp" ] || rm ~/.local/bin/yt-dlp
+    [ "$(readlink "$LINK" 2>/dev/null || true)" != "$YT/bin/yt-dlp" ] || rm "$LINK"
     rm -rf "$YT"; echo "removed  yt-dlp"; return 0
   fi
   load "$name"
@@ -128,8 +145,9 @@ status() {
     load "$n"
     for p in $PATHS; do f=$(folder "$p"); printf '%-9s %-12s %s\n' "$(state "$n" "$f")" "$n" "$f"; done
   done
+  printf '%-9s %-12s %s\n' "$(state_ytdlp)" yt-dlp yt-dlp
   echo "(pinned = reviewed version, older = other pin, foreign = there, but not from this script)"
-  for c in yt-dlp ffmpeg whisper-cli whisper node python3 git; do
+  for c in ffmpeg whisper-cli whisper node python3 git; do
     v=$(command -v $c || true); printf '%-12s %s\n' "$c" "${v:--}"
   done
 }
@@ -138,7 +156,13 @@ cmd=${1:-status}; [ $# -eq 0 ] || shift
 case $cmd in
   status) status;;
   install)
-    for n in ${@:-$ALL}; do if [ "$n" = yt-dlp ]; then install_ytdlp; else install_skills "$n"; fi; done;;
+    if [ $# -eq 1 ]; then
+      if [ "$1" = yt-dlp ]; then install_ytdlp; else install_skills "$1"; fi
+    else   # one process per name, so a failure stops only that one
+      rc=0
+      for n in ${@:-$ALL}; do bash "$0" install "$n" || { rc=1; echo "FAILED   $n" >&2; }; done
+      exit $rc
+    fi;;
   uninstall)
     [ $# -gt 0 ] || die "uninstall needs a name (known: $ALL)"
     for n in "$@"; do uninstall "$n"; done;;

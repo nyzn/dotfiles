@@ -17,6 +17,7 @@
 # Third-party skills installed by skills/video-editor/third-party.sh, plus names
 # older HyperFrames releases used. Restored on each machine, never committed —
 # these lines must stay below `!/skills/**` to win.
+/skills/.*.new/
 /skills/animated-infographic/
 /skills/animation-principles/
 /skills/chart-animation/

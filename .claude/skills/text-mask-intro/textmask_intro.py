@@ -7,7 +7,7 @@ The clip itself is never scaled or moved: output = clip inside the letters, dimm
 Once the zoom has ended the clip runs on untouched. Timing, font and zoom stay the same for every title.
 Uses $FF / $FP for ffmpeg / ffprobe when set. Needs numpy, opencv, fonttools and cairocffi.
 """
-import argparse, glob, math, os, subprocess, sys
+import argparse, glob, json, math, os, subprocess, sys
 
 FF = os.environ.get("FF") or "ffmpeg"
 FP = os.environ.get("FP") or "ffprobe"
@@ -50,13 +50,16 @@ a = ap.parse_args()
 W, H = a.w, a.h
 if not os.path.isfile(a.video):
     die(f"no such file: {a.video}")
+if os.path.exists(a.out):
+    die(f"{a.out} already exists; choose another --out")
 if not 0 < a.t_in < a.t_zoom < a.t_full or (a.dur and a.dur < a.t_full):
     die("need 0 < t_in < t_zoom < t_full <= dur")
 
-info = subprocess.run([FP, "-v", "error", "-select_streams", "v:0", "-show_entries",
-                       "stream=color_transfer:format=duration", "-of", "default=nk=1:nw=1", a.video],
-                      capture_output=True, text=True).stdout.split()
-if any(x in ("arib-std-b67", "smpte2084") for x in info):
+streams = json.loads(subprocess.run([FP, "-v", "error", "-show_streams", "-of", "json", a.video],
+                                    capture_output=True, text=True).stdout or "{}").get("streams", [])
+v = next((s for s in streams if s["codec_type"] == "video"), None) or die(f"{a.video} has no video stream")
+has_audio = any(s["codec_type"] == "audio" for s in streams)
+if v.get("color_transfer") in ("arib-std-b67", "smpte2084"):
     die("the clip is HDR; tonemap it to SDR first (video-editor skill, section 3)")
 
 
@@ -134,12 +137,15 @@ def params(i):
     return math.exp(math.log(s_end) * ((i - first) / (last - first)) ** a.ease), ax, ay, 1.0
 
 
-fit = f"fps={a.fps},scale={W}:{H}:force_original_aspect_ratio=increase:in_color_matrix=bt709:in_range=tv,crop={W}:{H}"
+matrix = "bt601" if v.get("color_space") in ("smpte170m", "bt470bg") else "bt709"
+full = v.get("color_range") == "pc" or v.get("pix_fmt", "").startswith("yuvj")
+fit = (f"fps={a.fps},scale={W}:{H}:force_original_aspect_ratio=increase:in_color_matrix={matrix}:"
+       f"in_range={'pc' if full else 'tv'},crop={W}:{H}")
 length = ["-t", str(a.dur)] if a.dur else []
 raw = ["-f", "rawvideo", "-pix_fmt", "rgb24"]
 dec = subprocess.Popen([FF, "-v", "error", "-i", a.video, *length, "-vf", fit, *raw, "-"], stdout=subprocess.PIPE)
 enc = subprocess.Popen([FF, "-v", "error", "-y", *raw, "-s", f"{W}x{H}", "-r", str(a.fps), "-i", "-", "-i", a.video,
-                        "-map", "0:v", "-map", "1:a?", "-shortest", "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+                        "-map", "0:v", "-map", "1:a:0?", *(["-af", "apad"] if has_audio else []), "-shortest", "-vf", "scale=out_color_matrix=bt709:out_range=tv",
                         "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", "-colorspace", "bt709",
                         "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:a", "aac", "-b:a", "320k",
                         "-movflags", "+faststart", a.out], stdin=subprocess.PIPE)
