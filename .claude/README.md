@@ -13,6 +13,7 @@ Repo-specific config belongs in that repo's own `.claude/`.
 │   ├── open-pr/  review-pr/  fix-pr/  pr-description/  review-user/
 │   ├── conventional-commit/
 │   ├── reflect/
+│   ├── repo-check/           # gate before installing anything from GitHub
 │   ├── video-editor/         # SKILL.md, brand.md, toolbox.md, captions.py, cutout.py, setup.sh, third-party.sh
 │   ├── text-mask-intro/      # SKILL.md, textmask_intro.py
 │   ├── pop-up-object-transition/   # SKILL.md, scripts/popup.py
@@ -55,6 +56,15 @@ local transcripts under `projects/` over the rolling 5h window and the trailing
 7 days. It reports **consumption, not remaining quota** — plan limits are not
 readable from disk, so the true remaining percentage still comes from `/usage`
 in an interactive terminal.
+
+## Before installing anything from GitHub
+
+`repo-check` asks two questions about every foreign repo, skill, plugin or MCP
+server: is it needed (or does something here already cover it, or need only a
+small extension), and is it safe (five static passes, nothing is executed). It
+then installs at most the reviewed commit. It is a single `SKILL.md`, so the
+copy in the Claude account (phone, web, desktop app) is complete on its own;
+after changing it here, save it there again.
 
 ## Video skills
 
